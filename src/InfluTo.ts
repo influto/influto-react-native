@@ -35,7 +35,8 @@ import type {
   PurchaseResult,
   AccessResult,
   PurchaseSyncResult,
-  AutoPurchaseCaptureOptions
+  AutoPurchaseCaptureOptions,
+  CodeKind
 } from './types';
 import { AutoPurchaseCapture } from './autoCapture';
 
@@ -52,7 +53,14 @@ const STORAGE_KEYS = {
   // Persisted once per install; sent as device_id so the backend can count
   // devices instead of launches. Resets on reinstall = install semantics.
   INSTALL_ID: `${STORAGE_PREFIX}install_id`,
+  // code_kind of the stored code (referral | tracking | free_access)
+  CODE_KIND: `${STORAGE_PREFIX}code_kind`,
 };
+
+/** Server `code_kind` → CodeKind (older backends send none: referral). */
+function toCodeKind(value: unknown): CodeKind {
+  return value === 'tracking' || value === 'free_access' ? value : 'referral';
+}
 
 /** checkAccess() positive-result cache TTL (ms). A negative result is never cached. */
 const ACCESS_TTL_MS = 5 * 60 * 1000;
@@ -185,25 +193,23 @@ class InfluToSDK {
       const deviceInfo = await this.getDeviceInfo();
       const installId = await this.getInstallId();
 
+      // Platform + the per-install id only. No device signals (model, screen,
+      // timezone, language): matching never uses them, so they aren't sent.
       const response = await this.apiRequest('/sdk/track-install', {
         method: 'POST',
         body: JSON.stringify({
           platform: deviceInfo.platform,
           device_id: installId,
-          device_brand: deviceInfo.deviceBrand,
-          device_model: deviceInfo.deviceModel,
-          os_version: deviceInfo.osVersion,
-          screen_resolution: deviceInfo.screenResolution,
-          timezone: deviceInfo.timezone,
-          language: deviceInfo.language,
         })
       });
 
       if (response.attributed && response.referral_code) {
+        const codeKind = toCodeKind(response.code_kind);
         const attribution: AttributionResult = {
           attributed: true,
           referralCode: response.referral_code,
           attributionMethod: response.attribution_method,
+          codeKind,
           clickedAt: response.clicked_at,
           message: response.message
         };
@@ -211,27 +217,10 @@ class InfluToSDK {
         // Store for future use
         await AsyncStorage.setItem(STORAGE_KEYS.ATTRIBUTION, JSON.stringify(attribution));
         await AsyncStorage.setItem(STORAGE_KEYS.INFLUTO_CODE, response.referral_code);
+        await AsyncStorage.setItem(STORAGE_KEYS.CODE_KIND, codeKind);
 
         // 🎯 AUTO-INTEGRATION: Set RevenueCat attributes if available
-        // Sets both influto_code and influto_referral flag for RevenueCat Targeting
-        try {
-          // @ts-ignore - RevenueCat might not be installed
-          const Purchases = require('react-native-purchases').default;
-          if (Purchases && Purchases.setAttributes) {
-            await Purchases.setAttributes({
-              influto_code: response.referral_code,
-              influto_referral: 'true'  // Flag for RevenueCat Targeting rules
-            });
-            if (this.config?.debug) {
-              console.log('[InfluTo] ✅ RevenueCat attributes set: influto_code + influto_referral=true');
-            }
-          }
-        } catch (e) {
-          // RevenueCat not installed - that's okay, developer can set manually
-          if (this.config?.debug) {
-            console.log('[InfluTo] RevenueCat not found - set influto_code manually');
-          }
-        }
+        await this.setRevenueCatCode(response.referral_code, codeKind);
 
         if (this.config?.debug) {
           console.log('[InfluTo] ✅ Attribution found:', response.referral_code);
@@ -267,6 +256,43 @@ class InfluToSDK {
         message: 'Error checking attribution'
       };
     }
+  }
+
+  /**
+   * Set the RevenueCat subscriber attributes for an accepted code:
+   * `influto_code` always (purchases are attributed through it) and
+   * `influto_referral` = "true" for referral and free-access codes, "false" for
+   * tracking codes, which give the user no referral benefit (a string — a
+   * boolean would break RevenueCat Targeting). No-op without RevenueCat.
+   */
+  private async setRevenueCatCode(code: string, codeKind: CodeKind): Promise<void> {
+    try {
+      // @ts-ignore - RevenueCat might not be installed
+      const Purchases = require('react-native-purchases').default;
+      if (Purchases && Purchases.setAttributes) {
+        const referral = codeKind === 'tracking' ? 'false' : 'true';
+        await Purchases.setAttributes({ influto_code: code, influto_referral: referral });
+        if (this.config?.debug) {
+          console.log(`[InfluTo] ✅ RevenueCat attributes set: influto_code + influto_referral=${referral}`);
+        }
+      }
+    } catch (e) {
+      // RevenueCat not installed - that's okay, developer can set manually
+      if (this.config?.debug) {
+        console.log('[InfluTo] RevenueCat not found - set influto_code manually');
+      }
+    }
+  }
+
+  /**
+   * What the stored code does for the user: `referral`, `tracking` or
+   * `free_access` (null when no code is stored). Skip referral offers for
+   * `tracking` codes.
+   */
+  async getCodeKind(): Promise<CodeKind | null> {
+    const code = await AsyncStorage.getItem(STORAGE_KEYS.INFLUTO_CODE);
+    if (!code) return null;
+    return toCodeKind(await AsyncStorage.getItem(STORAGE_KEYS.CODE_KIND));
   }
 
   /**
@@ -533,15 +559,19 @@ class InfluToSDK {
         const acceptedCode =
           typeof response.code === 'string' && response.code ? response.code : normalizedCode;
 
+        const codeKind = response.free_access ? 'free_access' : toCodeKind(response.code_kind);
+
         // Store locally (a local storage failure must not mask the server's answer)
         try {
           await AsyncStorage.setItem(STORAGE_KEYS.INFLUTO_CODE, acceptedCode);
+          await AsyncStorage.setItem(STORAGE_KEYS.CODE_KIND, codeKind);
 
           // Store attribution record
           const attribution: AttributionResult = {
             attributed: true,
             referralCode: acceptedCode,
             attributionMethod: 'manual_entry',
+            codeKind,
             clickedAt: new Date().toISOString(),
             message: 'Manually entered code'
           };
@@ -553,24 +583,7 @@ class InfluToSDK {
         }
 
         // Set in RevenueCat automatically
-        // Sets both influto_code and influto_referral flag for RevenueCat Targeting
-        try {
-          const Purchases = require('react-native-purchases').default;
-          if (Purchases && Purchases.setAttributes) {
-            await Purchases.setAttributes({
-              influto_code: acceptedCode,
-              influto_referral: 'true'  // Flag for RevenueCat Targeting rules
-            });
-
-            if (this.config?.debug) {
-              console.log('[InfluTo] ✅ RevenueCat attributes set: influto_code + influto_referral=true');
-            }
-          }
-        } catch (e) {
-          if (this.config?.debug) {
-            console.warn('[InfluTo] RevenueCat not available - set manually');
-          }
-        }
+        await this.setRevenueCatCode(acceptedCode, codeKind);
       }
 
       return {
@@ -578,6 +591,9 @@ class InfluToSDK {
         code: response.code,
         message: response.message,
         campaign: response.campaign,
+        codeKind: response?.success === true
+          ? (response.free_access ? 'free_access' : toCodeKind(response.code_kind))
+          : undefined,
         // Comp / free-access fields (present when the code is a developer free-access code).
         freeAccess: response.free_access ?? undefined,
         grantsAccess: response.grants_access ?? undefined,

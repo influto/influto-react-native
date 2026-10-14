@@ -5,6 +5,21 @@ All notable changes to `@influto/react-native-sdk` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`codeKind` on attribution and `setReferralCode()` results, and `getCodeKind()`.**
+  `referral` (a creator's code), `tracking` (a house code that only attributes a
+  channel, post or account) or `free_access`. Skip referral offers for `tracking`.
+
+### Changed
+- **Tracking codes don't mark the user as referred:** RevenueCat gets
+  `influto_referral = "false"` for them (`influto_code` is still set, so purchases
+  are attributed). Referral and free-access codes keep `"true"`.
+- **`/sdk/track-install` sends only the platform and the per-install id.** Device
+  model, screen size, timezone and language are no longer sent: matching never
+  used them.
+
 ## [1.6.1] - 2026-10-09
 
 ### Fixed

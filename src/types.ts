@@ -43,6 +43,15 @@ export interface InfluToConfig {
   apiUrl?: string;
 }
 
+/**
+ * What a code does for the person using it (server `code_kind`):
+ * - `referral`: a creator's referral code — apps may give a referral benefit.
+ * - `tracking`: a house code that only attributes a channel / post / account —
+ *   no referral benefit; the SDK sets `influto_referral = "false"` in RevenueCat.
+ * - `free_access`: a free-access code — redeem it with `setReferralCode`.
+ */
+export type CodeKind = 'referral' | 'tracking' | 'free_access';
+
 export interface AttributionResult {
   /**
    * Whether user was attributed to a referral
@@ -58,6 +67,11 @@ export interface AttributionResult {
    * Attribution method used
    */
   attributionMethod?: string;
+
+  /**
+   * What the code does for the user. Skip referral offers when it is `tracking`.
+   */
+  codeKind?: CodeKind;
 
   /**
    * When referral link was clicked
@@ -214,6 +228,9 @@ export interface SetCodeResult {
     id: string;
     name: string;
   };
+
+  /** What the code does for the user (`referral`, `tracking` or `free_access`). */
+  codeKind?: CodeKind;
 
   /** True when this code is a developer free-access (comp) code, not an affiliate code. */
   freeAccess?: boolean;
