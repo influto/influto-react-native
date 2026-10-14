@@ -41,7 +41,7 @@ import type {
 import { AutoPurchaseCapture } from './autoCapture';
 
 /** SDK version reported on /sdk/init — keep in sync with package.json. */
-const SDK_VERSION = '1.6.1';
+const SDK_VERSION = '1.7.0';
 
 const STORAGE_PREFIX = '@influto/';
 const STORAGE_KEYS = {

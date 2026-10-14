@@ -168,8 +168,11 @@ Check if user was referred by an influencer.
 **Example:**
 ```typescript
 const result = await InfluTo.checkAttribution();
-// { attributed: true, referralCode: 'FITGURU25', clickedAt: '2025-12-01T10:30:00Z' }
+// { attributed: true, referralCode: 'FITGURU25', codeKind: 'referral', clickedAt: '2025-12-01T10:30:00Z' }
 ```
+
+`codeKind` says what the code does for the user: `referral` (a creator's code), `tracking` (one of
+your own tracking codes — attribution only, give no referral benefit) or `free_access`.
 
 ### `InfluTo.identifyUser(appUserId, properties?)`
 
@@ -204,6 +207,14 @@ Get list of active campaigns for this app.
 Get stored referral code (if any).
 
 **Returns:** `Promise<string | null>`
+
+### `InfluTo.getCodeKind()`
+
+What the stored code does for the user: `'referral'`, `'tracking'` or `'free_access'`
+(`null` when no code is stored). Skip referral offers for `'tracking'`. The SDK sets
+RevenueCat's `influto_referral` to `"false"` for tracking codes and `"true"` otherwise.
+
+**Returns:** `Promise<CodeKind | null>`
 
 ### `InfluTo.validateCode(code)`
 
