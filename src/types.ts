@@ -50,7 +50,7 @@ export interface InfluToConfig {
  *   no referral benefit; the SDK sets `influto_referral = "false"` in RevenueCat.
  * - `free_access`: a free-access code — redeem it with `setReferralCode`.
  */
-export type CodeKind = 'referral' | 'tracking' | 'free_access';
+export type CodeKind = 'referral' | 'tracking' | 'free_access' | 'invite';
 
 export interface AttributionResult {
   /**
@@ -246,7 +246,7 @@ export interface SetCodeResult {
 export interface AccessResult {
   /** Whether InfluTo currently grants this user premium access (platform-independent comp). */
   hasAccess: boolean;
-  /** Access source: 'comp' or undefined. */
+  /** Access source: 'comp' (free-access code), 'invite' (friends-invite-friends reward) or undefined. */
   source?: string;
   /** Granted entitlement id/lookup-key, if any. */
   entitlement?: string;
@@ -360,4 +360,40 @@ export interface AutoPurchaseCaptureOptions {
    * only sell subscriptions.
    */
   oneTimeProductIds?: string[];
+}
+
+
+/** Friends invite friends: the user's personal invite code (getInviteCode). */
+export interface InviteCodeResult {
+  /** False while the developer hasn't switched invites on — hide the invite screen. */
+  enabled: boolean;
+  /** The user's personal code, e.g. "K7Q2MXA". */
+  code?: string;
+  /** Share link, e.g. https://influ.to/your-app/K7Q2MXA. */
+  link?: string;
+  /** The app's terms, for the wording of the invite screen. */
+  terms?: {
+    /** 'referral_trial' (the friend sees your referral offer) or 'free_days'. */
+    friendReward: 'referral_trial' | 'free_days';
+    friendDays: number;
+    inviterDays: number;
+    capPerYear: number;
+    releaseDelayDays: number;
+  };
+}
+
+/** Friends invite friends: the user's invited friends and rewards (getInviteStatus). */
+export interface InviteStatusResult {
+  enabled: boolean;
+  code?: string;
+  friendsJoined: number;
+  friendsPaid: number;
+  rewardsEarned: number;
+  /** Free days running now (ISO-8601), or undefined. */
+  accessUntil?: string;
+  /** Days kept until the user's own store subscription ends. */
+  daysBanked: number;
+  rewards: Array<{ role: 'inviter' | 'friend'; days: number; status: 'active' | 'banked';
+                   startsAt?: string; expiresAt?: string }>;
+  cap: { perYear: number; used: number };
 }

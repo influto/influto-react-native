@@ -5,6 +5,18 @@ All notable changes to `@influto/react-native-sdk` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-14
+
+### Added
+- **Friends invite friends:** `getInviteCode()` (the user's personal code, share link
+  and the app's terms) and `getInviteStatus()` (friends joined / paid, free days earned,
+  running and banked). Needs invites switched on for the app in InfluTo.
+- **`codeKind: 'invite'`** for a friend's invite code applied with `setReferralCode()` /
+  `applyCode()`. It marks the user as referred (RevenueCat `influto_referral = "true"`), so
+  the app shows its referral offer. Earlier SDK versions report such codes as `referral`
+  and behave the same.
+- `checkAccess()` can return `source: 'invite'` (free days from invites).
+
 ## [1.7.0] - 2026-10-15
 
 ### Added

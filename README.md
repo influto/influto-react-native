@@ -254,6 +254,18 @@ Server-authoritative premium-access check for InfluTo-granted free/comp access (
 
 **Returns:** `Promise<AccessResult>` — `{ hasAccess, source?, entitlement?, expiresAt?, code? }`
 
+### `InfluTo.getInviteCode(appUserId?)`
+
+Friends invite friends: the user's personal invite code and share link. `enabled` is false while invites are off for the app (Settings → Advanced → Friends invite friends) — hide the invite screen then. The friend redeems the code in your normal code field (`setReferralCode` / `applyCode`, `codeKind: 'invite'`) or opens the link.
+
+**Returns:** `Promise<InviteCodeResult>` — `{ enabled, code?, link?, terms?: { friendReward, friendDays, inviterDays, capPerYear, releaseDelayDays } }`
+
+### `InfluTo.getInviteStatus(appUserId?)`
+
+The user's invited friends and rewards. Running free days also come back from `checkAccess()` with `source: 'invite'`; `daysBanked` wait until the user's own store subscription ends.
+
+**Returns:** `Promise<InviteStatusResult | null>` — `{ enabled, code?, friendsJoined, friendsPaid, rewardsEarned, accessUntil?, daysBanked, rewards, cap }`
+
 ### `InfluTo.reportPurchase(options)`
 
 Report a store-direct purchase (validated directly with Apple/Google, no RevenueCat) for attribution + commission. The store-signed proof is verified server-to-server. Throws on failure. Inert (backend returns 400) for RevenueCat apps.

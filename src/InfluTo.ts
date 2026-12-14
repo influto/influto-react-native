@@ -36,12 +36,14 @@ import type {
   AccessResult,
   PurchaseSyncResult,
   AutoPurchaseCaptureOptions,
-  CodeKind
+  CodeKind,
+  InviteCodeResult,
+  InviteStatusResult,
 } from './types';
 import { AutoPurchaseCapture } from './autoCapture';
 
 /** SDK version reported on /sdk/init — keep in sync with package.json. */
-const SDK_VERSION = '1.7.0';
+const SDK_VERSION = '1.8.0';
 
 const STORAGE_PREFIX = '@influto/';
 const STORAGE_KEYS = {
@@ -53,13 +55,13 @@ const STORAGE_KEYS = {
   // Persisted once per install; sent as device_id so the backend can count
   // devices instead of launches. Resets on reinstall = install semantics.
   INSTALL_ID: `${STORAGE_PREFIX}install_id`,
-  // code_kind of the stored code (referral | tracking | free_access)
+  // code_kind of the stored code (referral | tracking | free_access | invite)
   CODE_KIND: `${STORAGE_PREFIX}code_kind`,
 };
 
 /** Server `code_kind` → CodeKind (older backends send none: referral). */
 function toCodeKind(value: unknown): CodeKind {
-  return value === 'tracking' || value === 'free_access' ? value : 'referral';
+  return value === 'tracking' || value === 'free_access' || value === 'invite' ? value : 'referral';
 }
 
 /** checkAccess() positive-result cache TTL (ms). A negative result is never cached. */
@@ -697,6 +699,78 @@ class InfluToSDK {
     } catch (error) {
       if (this.config?.debug) console.error('[InfluTo] checkAccess error:', error);
       return { hasAccess: false };
+    }
+  }
+
+  /**
+   * Friends invite friends: the user's personal invite code and share link.
+   *
+   * `enabled` is false while the developer hasn't switched invites on (Settings →
+   * Advanced → Friends invite friends) — hide the invite screen then. The friend redeems
+   * the code in your normal code field (`setReferralCode` / `applyCode`) or opens the link.
+   *
+   * @example
+   * ```typescript
+   * const invite = await InfluTo.getInviteCode(userId);
+   * if (invite.enabled) Share.share({ message: `Try it with my code ${invite.code}: ${invite.link}` });
+   * ```
+   */
+  async getInviteCode(appUserId?: string): Promise<InviteCodeResult> {
+    if (!this.isInitialized) return { enabled: false };
+    try {
+      const uid = appUserId ?? (await AsyncStorage.getItem(STORAGE_KEYS.APP_USER_ID)) ?? undefined;
+      if (!uid) return { enabled: false };
+      const deviceId = await this.getInstallId();
+      const r = await this.apiRequest(
+        `/sdk/invite-code?app_user_id=${encodeURIComponent(uid)}&device_id=${encodeURIComponent(deviceId)}`
+      );
+      if (!r?.enabled) return { enabled: false };
+      return {
+        enabled: true,
+        code: r.code,
+        link: r.link,
+        terms: r.terms ? {
+          friendReward: r.terms.friend_reward,
+          friendDays: r.terms.friend_days,
+          inviterDays: r.terms.inviter_days,
+          capPerYear: r.terms.cap_per_year,
+          releaseDelayDays: r.terms.release_delay_days,
+        } : undefined,
+      };
+    } catch (error) {
+      if (this.config?.debug) console.error('[InfluTo] getInviteCode error:', error);
+      return { enabled: false };
+    }
+  }
+
+  /**
+   * Friends invite friends: how many friends joined and paid, and the free days earned.
+   * Free days that are running come back from `checkAccess()` with `source: 'invite'`;
+   * `daysBanked` are kept until the user's own store subscription ends.
+   */
+  async getInviteStatus(appUserId?: string): Promise<InviteStatusResult | null> {
+    if (!this.isInitialized) return null;
+    try {
+      const uid = appUserId ?? (await AsyncStorage.getItem(STORAGE_KEYS.APP_USER_ID)) ?? undefined;
+      if (!uid) return null;
+      const r = await this.apiRequest(`/sdk/invite-status?app_user_id=${encodeURIComponent(uid)}`);
+      return {
+        enabled: r.enabled === true,
+        code: r.code ?? undefined,
+        friendsJoined: r.friends_joined ?? 0,
+        friendsPaid: r.friends_paid ?? 0,
+        rewardsEarned: r.rewards_earned ?? 0,
+        accessUntil: r.access_until ?? undefined,
+        daysBanked: r.days_banked ?? 0,
+        rewards: (r.rewards || []).map((x: any) => ({
+          role: x.role, days: x.days, status: x.status,
+          startsAt: x.starts_at ?? undefined, expiresAt: x.expires_at ?? undefined,
+        })),
+        cap: { perYear: r.cap?.per_year ?? 0, used: r.cap?.used ?? 0 },
+      };
+    } catch (error) {
+      if (this.config?.debug) console.error('[InfluTo] getInviteStatus error:', error);
+      return null;
     }
   }
 
