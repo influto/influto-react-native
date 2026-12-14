@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the app shows its referral offer. Earlier SDK versions report such codes as `referral`
   and behave the same.
 - `checkAccess()` can return `source: 'invite'` (free days from invites).
+- **`errorCode` on `setReferralCode()` results** when a code is refused (`CODE_EXPIRED`,
+  `MISSING_USER_ID`, and for invite codes `OWN_CODE`, `ALREADY_INVITED`,
+  `EXISTING_CUSTOMER`, `INVITES_OFF`), so apps can show their own translated text.
 
 ## [1.7.0] - 2026-10-15
 

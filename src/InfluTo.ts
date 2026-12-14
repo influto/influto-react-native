@@ -601,6 +601,7 @@ class InfluToSDK {
         grantsAccess: response.grants_access ?? undefined,
         entitlement: response.entitlement ?? undefined,
         expiresAt: response.expires_at ?? undefined,
+        errorCode: response?.success === true ? undefined : (response?.error_code ?? undefined),
       };
     } catch (error) {
       if (this.config?.debug) {

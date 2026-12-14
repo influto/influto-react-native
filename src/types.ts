@@ -229,8 +229,15 @@ export interface SetCodeResult {
     name: string;
   };
 
-  /** What the code does for the user (`referral`, `tracking` or `free_access`). */
+  /** What the code does for the user (`referral`, `tracking`, `free_access` or `invite`). */
   codeKind?: CodeKind;
+
+  /**
+   * Why a code was refused, for your own translated text: e.g. `CODE_EXPIRED`,
+   * `MISSING_USER_ID`, and for friends' invite codes `OWN_CODE`, `ALREADY_INVITED`,
+   * `EXISTING_CUSTOMER`, `INVITES_OFF`.
+   */
+  errorCode?: string;
 
   /** True when this code is a developer free-access (comp) code, not an affiliate code. */
   freeAccess?: boolean;
