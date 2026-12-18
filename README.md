@@ -1,6 +1,8 @@
 # InfluTo React Native SDK
 
-Track influencer referrals and conversions in your React Native app.
+Run a creator and affiliate program in your React Native or Expo app: creators share a link or a referral code,
+InfluTo credits the installs and in-app purchases they bring (verified with the App Store and Google Play, or through
+RevenueCat) and pays their commission, on renewals too. Docs: [docs.influ.to](https://docs.influ.to/sdk/react-native)
 
 ## Prerequisites
 
@@ -24,6 +26,9 @@ yarn add @influto/react-native-sdk
 ```bash
 npm install @react-native-async-storage/async-storage
 ```
+
+**Expo:** works in Expo Go and in development builds, managed or bare. Only the optional store-direct purchase capture
+(`expo-iap` or `react-native-iap`) needs a development build, because those libraries aren't in Expo Go.
 
 ## Quick Start
 
